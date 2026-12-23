@@ -113,6 +113,28 @@ async function simGet(key, path, base) {
 	return fetch(`${base}${path}`, { headers: { "x-api-key": key, accept: "application/json" } })
 }
 
+function planName(plan) {
+	if (!plan) return "Sim"
+	const s = String(plan)
+	if (/^pro(?:_|$)/u.test(s)) return "Pro"
+	if (/^team(?:_|$)/u.test(s)) return "Team"
+	if (/^enterprise(?:_|$)/u.test(s)) return "Enterprise"
+	if (/^free(?:_|$)/u.test(s)) return "Free"
+	return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+function bytesText(bytes) {
+	if (!Number.isFinite(bytes)) return "?"
+	const units = ["B", "KB", "MB", "GB", "TB"]
+	let value = Number(bytes)
+	let i = 0
+	while (value >= 1024 && i < units.length - 1) {
+		value /= 1024
+		i++
+	}
+	return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${units[i]}`
+}
+
 async function simSend(key, path, body, base, signal) {
 	return fetch(`${base}${path}`, {
 		method: "POST",
@@ -456,8 +478,54 @@ export const SimAuthPlugin = async (_input, options) => {
 				const auth = await getAuth()
 				if (auth?.type !== "api" || !auth.key) return { windows: [] }
 				try {
-					const catalog = await listCatalog(auth.key, conf)
-					return { plan: "Sim", windows: [], display: `${catalog.length} models` }
+					const query = conf.workspaceId ? `?workspaceId=${encodeURIComponent(conf.workspaceId)}` : ""
+					const res = await fetch(`${conf.baseUrl}/api/v2/billing/status${query}`, {
+						headers: { "x-api-key": auth.key, accept: "application/json" },
+					})
+					const got = await readJson(res)
+					if (!res.ok) {
+						return { windows: [], error: got?.error?.message ?? `HTTP ${res.status}` }
+					}
+					const bill = got?.data ?? {}
+					const credits = bill.credits
+					const period = bill.period ?? {}
+					const out = {
+						plan: planName(bill.plan),
+						until: period.end,
+						windows: [],
+					}
+					if (bill.status && bill.status !== "active") out.error = `Billing ${bill.status}`
+					if (credits && Number.isFinite(credits.limit)) {
+						const used = Number(credits.used ?? 0)
+						const limit = Number(credits.limit)
+						const remaining = Number.isFinite(credits.remaining) ? credits.remaining : Math.max(0, limit - used)
+						out.balance = `${remaining} credits`
+						const span = period.start && period.end ? Math.round((Date.parse(period.end) - Date.parse(period.start)) / 1000) : undefined
+						out.windows.push({
+							name: "Credits",
+							used: limit > 0 ? (used / limit) * 100 : 0,
+							startsAt: period.start,
+							resetsAt: period.end,
+							span,
+							display: `${used} / ${limit} credits`,
+							amount: used,
+							limit,
+							unit: "credits",
+						})
+					}
+					if (bill.storage && Number.isFinite(bill.storage.usedBytes) && Number.isFinite(bill.storage.limitBytes) && bill.storage.limitBytes > 0) {
+						const pct = (bill.storage.usedBytes / bill.storage.limitBytes) * 100
+						out.windows.push({
+							name: "Storage",
+							used: pct,
+							display: `${bytesText(bill.storage.usedBytes)} / ${bytesText(bill.storage.limitBytes)}`,
+							amount: bill.storage.usedBytes,
+							limit: bill.storage.limitBytes,
+							unit: "bytes",
+							aside: true,
+						})
+					}
+					return out
 				} catch (error) {
 					return { windows: [], error: error instanceof Error ? error.message : String(error) }
 				}
@@ -486,4 +554,4 @@ export const SimAuthPlugin = async (_input, options) => {
 
 export default { id: "opencode-sim-auth", server: SimAuthPlugin }
 
-export const _internal = { slug, prettyName, modelsOf, findWorkflow, promptOf, outputText, sourceFor }
+export const _internal = { slug, prettyName, modelsOf, findWorkflow, promptOf, outputText, sourceFor, planName, bytesText }

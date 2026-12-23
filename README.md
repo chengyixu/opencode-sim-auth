@@ -159,6 +159,10 @@ magpie plugin options sim '{"workspaceId":"4f5036fc-7470-468a-b66c-8235f98f9ad7"
 - `package.json` — `main: ./index.mjs`, `magpie.name: "Sim"`, `magpie.icon`.
 - `LICENSE` — MIT.
 
+## Quota
+
+The plugin implements magpie's `auth.usage` hook, so the account card in **Providers**, `magpie quota` and `GET /v1/magpie/quotas` show Sim's plan, billing period, remaining credits and storage use. It reads `GET /api/v2/billing/status?workspaceId=…` and needs a **personal API key** (workspace keys get `credits: null` from Sim).
+
 ## Publishing
 
 The plugin lives in its own public GitHub repository with the
