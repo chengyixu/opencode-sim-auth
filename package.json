@@ -1,0 +1,34 @@
+{
+  "name": "opencode-sim-auth",
+  "version": "0.1.0",
+  "description": "Sim (sim.ai) as an OpenAI-compatible provider in magpie: choose Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon and the rest of Sim's model catalog, with your Sim API key.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "files": ["index.mjs", "README.md", "LICENSE"],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "magpie",
+    "magpie-plugin",
+    "provider",
+    "sim",
+    "sim.ai"
+  ],
+  "license": "MIT",
+  "author": "Wilson Xu (https://github.com/chengyixu)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chengyixu/opencode-sim-auth.git"
+  },
+  "homepage": "https://github.com/chengyixu/opencode-sim-auth#readme",
+  "bugs": {
+    "url": "https://github.com/chengyixu/opencode-sim-auth/issues"
+  },
+  "magpie": {
+    "name": "Sim",
+    "icon": "https://www.sim.ai/favicon.ico"
+  }
+}
